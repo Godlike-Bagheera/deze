@@ -34,6 +34,6 @@ class SaleForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         product = cleaned.get("product")
-        if product and not cleaned.get("unit_price"):
+        if product and cleaned.get("unit_price") is None:
             cleaned["unit_price"] = product.price
         return cleaned
