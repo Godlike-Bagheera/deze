@@ -121,6 +121,15 @@ class CrudTests(SalesTestBase):
         self.client.post(reverse("product_delete", args=[self.product.pk]))
         self.assertTrue(Product.objects.filter(pk=self.product.pk).exists())
 
+    def test_sale_zero_price_preserved(self):
+        response = self.client.post(reverse("sale_create"), {
+            "product": self.product.pk, "quantity": 1, "unit_price": "0",
+            "sale_date": "2026-04-01", "region": "Москва",
+        })
+        self.assertRedirects(response, reverse("sale_list"))
+        sale = Sale.objects.get(sale_date=date(2026, 4, 1))
+        self.assertEqual(sale.unit_price, Decimal("0"))
+
     def test_invalid_form(self):
         response = self.client.post(reverse("sale_create"), {
             "product": self.product.pk, "quantity": 0,
