@@ -132,7 +132,15 @@ jobs:
           res = api("POST", "/api/dataset", {"database": db["id"], "type": "native", "native": {"query": "SELECT COUNT(*) FROM sales_sale"}}, session=session)
           count = res["data"]["rows"][0][0]
           assert count > 1000, f"мало продаж: {count}"
-          print("E2E OK: дашборд из 9 карточек, продаж в БД:", count)
+          for dc in cards:
+              cid = dc.get("card_id")
+              if not cid:
+                  continue
+              qres = api("POST", f"/api/card/{cid}/query", session=session)
+              assert "error" not in qres, f"card {cid} query error: {str(qres.get('error'))[:200]}"
+              rows = qres.get("data", {}).get("rows", [])
+              assert len(rows) >= 1, f"card {cid} returned no rows"
+          print("E2E OK: 9 карточек, все запросы выполняются, продаж в БД:", count)
           PY
       - name: Logs on failure
         if: failure()
