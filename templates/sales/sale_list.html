@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Продажи — Deze{% endblock %}
+{% block content %}
+  <h1>Продажи</h1>
+  <p><a class="btn" href="{% url 'sale_create' %}">＋ Добавить продажу</a></p>
+  <form class="filter" method="get">
+    <label for="region" class="muted">Регион:</label>
+    <select name="region" id="region">
+      <option value="">Все</option>
+      {% for r in regions %}
+        <option value="{{ r }}" {% if r == region %}selected{% endif %}>{{ r }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn" type="submit">Фильтр</button>
+  </form>
+  <table>
+    <tr><th>ID</th><th>Дата</th><th>Товар</th><th>Регион</th><th class="num">Кол-во</th><th class="num">Цена</th><th class="num">Сумма</th><th>Действия</th></tr>
+    {% for sale in page_obj %}
+      <tr>
+        <td>{{ sale.id }}</td>
+        <td>{{ sale.sale_date|date:"d.m.Y" }}</td>
+        <td>{{ sale.product.name }}</td>
+        <td>{{ sale.region }}</td>
+        <td class="num">{{ sale.quantity }}</td>
+        <td class="num">{{ sale.unit_price|floatformat:2 }} ₽</td>
+        <td class="num">{{ sale.revenue|floatformat:2 }} ₽</td>
+        <td>
+          <a class="btn btn-sm" href="{% url 'sale_update' sale.pk %}">Изменить</a>
+          <a class="btn btn-sm btn-danger" href="{% url 'sale_delete' sale.pk %}">Удалить</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="muted">Продаж не найдено.</td></tr>
+    {% endfor %}
+  </table>
+  <div class="pager">
+    {% if page_obj.has_previous %}
+      <a class="btn btn-sm" href="?page={{ page_obj.previous_page_number }}&region={{ region|urlencode }}">← Назад</a>
+    {% endif %}
+    <span class="muted">Стр. {{ page_obj.number }} из {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} записей)</span>
+    {% if page_obj.has_next %}
+      <a class="btn btn-sm" href="?page={{ page_obj.next_page_number }}&region={{ region|urlencode }}">Вперёд →</a>
+    {% endif %}
+  </div>
+{% endblock %}

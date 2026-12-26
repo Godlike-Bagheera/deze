@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Удаление — Deze{% endblock %}
+{% block content %}
+  <h1>Удалить запись?</h1>
+  <p>Объект: <strong>{{ object }}</strong></p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn btn-danger" type="submit">Да, удалить</button>
+    <a class="btn" href="{% url back_url %}">Отмена</a>
+  </form>
+{% endblock %}

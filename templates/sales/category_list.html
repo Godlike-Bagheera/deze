@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Категории — Deze{% endblock %}
+{% block content %}
+  <h1>Категории</h1>
+  <p><a class="btn" href="{% url 'category_create' %}">＋ Добавить категорию</a></p>
+  <table>
+    <tr><th>ID</th><th>Название</th><th class="num">Товаров</th><th>Действия</th></tr>
+    {% for category in categories %}
+      <tr>
+        <td>{{ category.id }}</td>
+        <td>{{ category.name }}</td>
+        <td class="num">{{ category.products_count }}</td>
+        <td>
+          <a class="btn btn-sm" href="{% url 'category_update' category.pk %}">Изменить</a>
+          <a class="btn btn-sm btn-danger" href="{% url 'category_delete' category.pk %}">Удалить</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="4" class="muted">Категорий пока нет.</td></tr>
+    {% endfor %}
+  </table>
+{% endblock %}

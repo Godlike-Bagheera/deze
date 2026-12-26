@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests-sqlite:
+    name: Tests (sqlite)
+    runs-on: ubuntu-latest
+    env:
+      USE_SQLITE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: pip install -r requirements.txt
+      - name: Django checks
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+      - name: Tests
+        run: python manage.py test -v 2
+      - name: Shell syntax
+        run: bash -n entrypoint.sh
+      - name: Compileall
+        run: python -m compileall -q config sales scripts manage.py
+
+  tests-postgres:
+    name: Tests (Postgres 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: deze
+          POSTGRES_USER: deze
+          POSTGRES_PASSWORD: deze_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U deze -d deze"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      POSTGRES_DB: deze
+      POSTGRES_USER: deze
+      POSTGRES_PASSWORD: deze_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: pip install -r requirements.txt
+      - name: Migrate
+        run: python manage.py migrate --noinput
+      - name: Seed
+        run: python manage.py seed_demo --months 3
+      - name: Tests
+        run: python manage.py test -v 2
+
+  e2e-docker:
+    name: E2E (compose + Metabase dashboard)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start full stack
+        run: docker compose up -d --build
+      - name: Wait for Django
+        run: timeout 240 bash -c 'until curl -sf http://localhost:8000/healthz; do sleep 3; done'
+      - name: Django pages smoke
+        run: |
+          curl -sf http://localhost:8000/ | grep -q DEZE
+          curl -sf http://localhost:8000/sales/ > /dev/null
+          curl -sf http://localhost:8000/products/ > /dev/null
+          curl -sf http://localhost:8000/categories/ > /dev/null
+      - name: CRUD smoke inside container
+        run: |
+          docker compose exec -T web python manage.py shell -c "
+          from sales.models import Sale, Product
+          from datetime import date
+          from decimal import Decimal
+          n0 = Sale.objects.count()
+          assert n0 > 1000, f'seed не наполнил БД: {n0}'
+          p = Product.objects.first()
+          s = Sale.objects.create(product=p, quantity=1, unit_price=Decimal('1234.56'), sale_date=date.today(), region='Москва')
+          assert Sale.objects.count() == n0 + 1
+          s.quantity = 2; s.save()
+          s.delete()
+          assert Sale.objects.count() == n0
+          print('CRUD smoke OK, продаж:', n0)
+          "
+      - name: Wait for Metabase
+        run: timeout 600 bash -c 'until curl -sf http://localhost:3000/api/health; do sleep 5; done'
+      - name: Setup Metabase (admin + DB + questions + dashboard)
+        run: python3 scripts/setup_metabase.py
+      - name: Setup Metabase again (idempotency)
+        run: python3 scripts/setup_metabase.py
+      - name: Verify dashboard via API
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+
+          BASE = "http://localhost:3000"
+
+          def api(method, path, payload=None, session=None):
+              headers = {"Content-Type": "application/json"}
+              if session:
+                  headers["X-Metabase-Session"] = session
+              data = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  return json.loads(r.read().decode() or "{}")
+
+          session = api("POST", "/api/session", {"username": "admin@deze.local", "password": "DezeAdmin123!"})["id"]
+          dashes = api("GET", "/api/dashboard", session=session)
+          items = dashes.get("data", dashes) if isinstance(dashes, dict) else dashes
+          found = [d for d in items if d["name"] == "Продажи — обзор"]
+          assert len(found) == 1, f"дашборд не найден или задублирован: {len(found)}"
+          dash = api("GET", f"/api/dashboard/{found[0]['id']}", session=session)
+          cards = dash.get("dashcards", [])
+          assert len(cards) == 9, f"ожидалось 9 карточек, получилось {len(cards)}"
+          dbs = api("GET", "/api/database", session=session)
+          db = [x for x in dbs["data"] if x["engine"] == "postgres" and not x.get("is_sample")][0]
+          res = api("POST", "/api/dataset", {"database": db["id"], "type": "native", "native": {"query": "SELECT COUNT(*) FROM sales_sale"}}, session=session)
+          count = res["data"]["rows"][0][0]
+          assert count > 1000, f"мало продаж: {count}"
+          print("E2E OK: дашборд из 9 карточек, продаж в БД:", count)
+          PY
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail=300
+      - name: Teardown
+        if: always()
+        run: docker compose down -v

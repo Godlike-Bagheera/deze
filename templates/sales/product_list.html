@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Товары — Deze{% endblock %}
+{% block content %}
+  <h1>Товары</h1>
+  <p><a class="btn" href="{% url 'product_create' %}">＋ Добавить товар</a></p>
+  <table>
+    <tr><th>ID</th><th>Название</th><th>Категория</th><th class="num">Цена</th><th class="num">Продаж</th><th>Действия</th></tr>
+    {% for product in products %}
+      <tr>
+        <td>{{ product.id }}</td>
+        <td>{{ product.name }}</td>
+        <td>{{ product.category.name }}</td>
+        <td class="num">{{ product.price|floatformat:2 }} ₽</td>
+        <td class="num">{{ product.sales_count }}</td>
+        <td>
+          <a class="btn btn-sm" href="{% url 'product_update' product.pk %}">Изменить</a>
+          <a class="btn btn-sm btn-danger" href="{% url 'product_delete' product.pk %}">Удалить</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="muted">Товаров пока нет.</td></tr>
+    {% endfor %}
+  </table>
+{% endblock %}

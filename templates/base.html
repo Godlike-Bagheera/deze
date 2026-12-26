@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Deze — CRUD продаж{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #070b08; --panel: #0c130e; --border: #1b2f22; --text: #c8e6c9;
+      --muted: #6f8f77; --green: #33ff66; --green-soft: #7cfc9a; --red: #ff7c7c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+      font-size: 15px; line-height: 1.5;
+    }
+    .scanlines {
+      position: fixed; inset: 0; pointer-events: none; z-index: 999;
+      background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0,0,0,.10) 2px 4px);
+    }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      padding: 14px 22px; border-bottom: 1px solid var(--border); background: var(--panel);
+    }
+    .brand { color: var(--green); font-size: 20px; font-weight: 700; text-decoration: none;
+      text-shadow: 0 0 10px rgba(51,255,102,.6); letter-spacing: 2px; }
+    .brand span { animation: blink 1.2s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    nav { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+    nav a { color: var(--green-soft); text-decoration: none; padding: 4px 6px; }
+    nav a:hover { color: var(--green); text-shadow: 0 0 8px rgba(51,255,102,.5); }
+    main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+    h1, h2 { color: #a5ffb0; text-shadow: 0 0 12px rgba(51,255,102,.35); font-weight: 600; }
+    h1 { font-size: 24px; margin: 0 0 8px; }
+    h2 { font-size: 18px; margin: 28px 0 10px; }
+    .muted { color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 18px 0; }
+    .stat { background: var(--panel); border: 1px solid var(--border); padding: 14px 16px; }
+    .stat .label { color: var(--muted); text-transform: uppercase; font-size: 12px; letter-spacing: 1px; }
+    .stat .value { color: var(--green); font-size: 26px; margin-top: 6px; text-shadow: 0 0 10px rgba(51,255,102,.45); }
+    table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #14251a; text-align: left; }
+    th { color: var(--muted); text-transform: uppercase; font-size: 12px; letter-spacing: 1px; }
+    tr:hover td { background: #0d1710; }
+    .num { text-align: right; white-space: nowrap; }
+    .btn {
+      display: inline-block; padding: 7px 14px; margin: 2px 4px 2px 0; cursor: pointer;
+      background: #0c130e; border: 1px solid #2f6b3f; color: var(--green-soft);
+      text-decoration: none; font: inherit;
+    }
+    .btn:hover { color: var(--green); box-shadow: 0 0 12px rgba(51,255,102,.25); }
+    .btn-danger { border-color: #6b2f2f; color: var(--red); }
+    .btn-danger:hover { color: #ff9c9c; box-shadow: 0 0 12px rgba(255,80,80,.25); }
+    .btn-sm { padding: 3px 8px; font-size: 13px; }
+    .msg { padding: 10px 14px; margin: 0 0 14px; border: 1px solid var(--border); background: var(--panel); }
+    .msg.success { border-color: #2f6b3f; color: var(--green-soft); }
+    .msg.error { border-color: #6b2f2f; color: var(--red); }
+    .field { margin: 0 0 14px; max-width: 440px; }
+    .field label { display: block; margin-bottom: 4px; color: #a5ffb0; }
+    .field input, .field select {
+      width: 100%; padding: 8px 10px; background: #0a100c; color: #d7f5dc;
+      border: 1px solid #1f3a2a; font: inherit;
+    }
+    .field input:focus, .field select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 8px rgba(51,255,102,.25); }
+    .field small { color: var(--muted); }
+    .err { color: var(--red); font-size: 13px; }
+    .pager { margin: 14px 0; display: flex; gap: 10px; align-items: center; }
+    footer { border-top: 1px solid var(--border); color: var(--muted); text-align: center; padding: 14px; font-size: 13px; }
+    .filter { margin: 10px 0 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .filter select { padding: 6px 8px; background: #0a100c; color: #d7f5dc; border: 1px solid #1f3a2a; font: inherit; }
+  </style>
+</head>
+<body>
+  <div class="scanlines"></div>
+  <header>
+    <a class="brand" href="{% url 'home' %}">DEZE<span>_</span></a>
+    <nav>
+      <a href="{% url 'category_list' %}">Категории</a>
+      <a href="{% url 'product_list' %}">Товары</a>
+      <a href="{% url 'sale_list' %}">Продажи</a>
+      <a href="/admin/">Админка</a>
+      <a href="{{ metabase_url|default:'http://localhost:3000' }}" target="_blank" rel="noopener">Metabase ↗</a>
+    </nav>
+  </header>
+  <main>
+    {% if messages %}
+      {% for message in messages %}<div class="msg {{ message.tags }}">{{ message }}</div>{% endfor %}
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer>deze · Django CRUD → PostgreSQL → Metabase</footer>
+</body>
+</html>
