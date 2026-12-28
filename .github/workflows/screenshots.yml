@@ -1,0 +1,83 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start full stack
+        run: docker compose up -d --build
+      - name: Wait for Django
+        run: timeout 240 bash -c 'until curl -sf http://localhost:8000/healthz; do sleep 3; done'
+      - name: Wait for Metabase
+        run: timeout 600 bash -c 'until curl -sf http://localhost:3000/api/health; do sleep 5; done'
+      - name: Setup Metabase
+        run: python3 scripts/setup_metabase.py
+      - name: Enable public sharing and get dashboard public link
+        id: pub
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          BASE="http://localhost:3000"
+          def api(method,path,payload=None,session=None):
+              h={"Content-Type":"application/json"}
+              if session: h["X-Metabase-Session"]=session
+              d=json.dumps(payload).encode() if payload is not None else None
+              req=urllib.request.Request(BASE+path,data=d,headers=h,method=method)
+              with urllib.request.urlopen(req,timeout=60) as r:
+                  return json.loads(r.read().decode() or "{}")
+          s=api("POST","/api/session",{"username":"admin@deze.local","password":"DezeAdmin123!"})["id"]
+          api("PUT","/api/setting/enable-public-sharing",{"value":True},session=s)
+          dashes=api("GET","/api/dashboard",session=s)
+          items=dashes.get("data",dashes) if isinstance(dashes,dict) else dashes
+          dash=[d for d in items if d["name"]=="Продажи — обзор"][0]
+          link=api("POST",f"/api/dashboard/{dash['id']}/public_link",session=s)
+          url=f"{BASE}/public/dashboard/{link['uuid']}"
+          print("PUBLIC_URL",url)
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write(f"url={url}\n")
+          PY
+      - name: Screenshot Django pages
+        run: |
+          mkdir -p shots
+          google-chrome --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
+            --hide-scrollbars --window-size=1600,1100 --virtual-time-budget=8000 \
+            --screenshot=shots/01_home.png http://localhost:8000/
+          google-chrome --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
+            --hide-scrollbars --window-size=1600,1100 --virtual-time-budget=8000 \
+            --screenshot=shots/02_sales_list.png http://localhost:8000/sales/
+          google-chrome --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
+            --hide-scrollbars --window-size=1600,1000 --virtual-time-budget=8000 \
+            --screenshot=shots/03_sale_form.png http://localhost:8000/sales/new/
+          google-chrome --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
+            --hide-scrollbars --window-size=1600,1000 --virtual-time-budget=8000 \
+            --screenshot=shots/04_products.png http://localhost:8000/products/
+          google-chrome --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
+            --hide-scrollbars --window-size=1600,900 --virtual-time-budget=8000 \
+            --screenshot=shots/05_admin_login.png http://localhost:8000/admin/login/
+      - name: Screenshot Metabase public dashboard
+        run: |
+          google-chrome --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
+            --hide-scrollbars --window-size=1600,2000 --virtual-time-budget=30000 \
+            --run-all-compositor-stages-before-draw \
+            --screenshot=shots/06_metabase_dashboard.png "${{ steps.pub.outputs.url }}"
+          ls -la shots/
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/*.png
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail=200
+      - name: Teardown
+        if: always()
+        run: docker compose down -v
