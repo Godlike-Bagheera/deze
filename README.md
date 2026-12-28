@@ -177,3 +177,12 @@ deze/
 
 Демо-пароли и `DEBUG=1` — только для локалки. Для продакшена: свой `SECRET_KEY`, `DEBUG=0`,
 нормальные пароли, не публикуй порты наружу.
+
+
+## Скриншоты и отчёт
+
+Готовый отчёт: [docs/REPORT.docx](docs/REPORT.docx) (Word) и [docs/REPORT.html](docs/REPORT.html) (браузер → печать в PDF). Скриншоты: [docs/screenshots/](docs/screenshots/).
+
+![Главная](docs/screenshots/01_home.png)
+
+![Дашборд Metabase](docs/screenshots/06_metabase_dashboard.png)
